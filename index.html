@@ -196,8 +196,8 @@
       );
     }
 
-    // 7日間気温推移グラフ（軽量SVG）
-    function TempChart({ daily }) {
+    // 7日間気温推移グラフ（曜日ラベル付き）
+    function TempChart({ daily, formatDay }) {
       if (!daily || !daily.time) return null;
       const maxTemps = daily.temperature_2m_max;
       const minTemps = daily.temperature_2m_min;
@@ -207,19 +207,20 @@
       const range = Math.max(1, maxVal - minVal);
 
       const width = 560;
-      const height = 140;
+      const height = 160;
       const padX = 36;
-      const padY = 24;
+      const padTop = 24;
+      const padBottom = 34;
 
       const getX = (i) => padX + (i / (daily.time.length - 1)) * (width - padX * 2);
-      const getY = (val) => padY + ((maxVal - val) / range) * (height - padY * 2);
+      const getY = (val) => padTop + ((maxVal - val) / range) * (height - padTop - padBottom);
 
       const maxPath = maxTemps.map((v, i) => `${i === 0 ? 'M' : 'L'} ${getX(i)} ${getY(v)}`).join(' ');
       const minPath = minTemps.map((v, i) => `${i === 0 ? 'M' : 'L'} ${getX(i)} ${getY(v)}`).join(' ');
 
       return (
         <div className="w-full overflow-x-auto no-scrollbar">
-          <svg viewBox={`0 0 ${width} ${height}`} className="w-full min-w-[420px] h-36">
+          <svg viewBox={`0 0 ${width} ${height}`} className="w-full min-w-[420px] h-40">
             <path d={maxPath} fill="none" stroke="#f97316" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
             <path d={minPath} fill="none" stroke="#3b82f6" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
             {daily.time.map((dateStr, i) => {
@@ -236,6 +237,56 @@
                   <text x={x} y={yMin + 15} textAnchor="middle" className="fill-blue-500 text-[11px] font-bold">
                     {Math.round(minTemps[i])}°
                   </text>
+                  <text x={x} y={height - 6} textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[11px] font-medium">
+                    {formatDay(dateStr, i)}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+      );
+    }
+
+    // 時間別（3時間おき）気温推移グラフ（時刻ラベル付き）
+    function HourlyTempChart({ items }) {
+      if (!items || items.length === 0) return null;
+      const temps = items.map((item) => item.temp);
+      const maxVal = Math.max(...temps) + 2;
+      const minVal = Math.min(...temps) - 2;
+      const range = Math.max(1, maxVal - minVal);
+
+      const width = 560;
+      const height = 160;
+      const padX = 36;
+      const padTop = 26;
+      const padBottom = 36;
+
+      const getX = (i) =>
+        items.length === 1 ? width / 2 : padX + (i / (items.length - 1)) * (width - padX * 2);
+      const getY = (val) => padTop + ((maxVal - val) / range) * (height - padTop - padBottom);
+
+      const linePath = temps.map((v, i) => `${i === 0 ? 'M' : 'L'} ${getX(i)} ${getY(v)}`).join(' ');
+
+      return (
+        <div className="w-full overflow-x-auto no-scrollbar">
+          <svg viewBox={`0 0 ${width} ${height}`} className="w-full min-w-[460px] h-40">
+            <path d={linePath} fill="none" stroke="#0ea5e9" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+            {items.map((item, i) => {
+              const x = getX(i);
+              const y = getY(item.temp);
+              return (
+                <g key={item.time}>
+                  <circle cx={x} cy={y} r="4" fill="#0ea5e9" />
+                  <text x={x} y={y - 9} textAnchor="middle" className="fill-sky-600 dark:fill-sky-400 text-[11px] font-bold">
+                    {Math.round(item.temp)}°
+                  </text>
+                  <text x={x} y={height - 14} textAnchor="middle" className="fill-slate-600 dark:fill-slate-300 text-[11px] font-semibold">
+                    {item.label}
+                  </text>
+                  <text x={x} y={height - 2} textAnchor="middle" className="fill-slate-400 text-[9px]">
+                    💧{item.precipProb}%
+                  </text>
                 </g>
               );
             })}
@@ -246,12 +297,20 @@
 
     // デモデータ（通信エラー時）
     function getDemoWeather() {
-      const today = new Date();
-      const times = Array.from({ length: 7 }, (_, i) => {
-        const d = new Date(today);
-        d.setDate(today.getDate() + i);
+      const now = new Date();
+      now.setMinutes(0, 0, 0);
+      const dailyTimes = Array.from({ length: 7 }, (_, i) => {
+        const d = new Date(now);
+        d.setDate(now.getDate() + i);
         return d.toISOString().split('T')[0];
       });
+      const hourlyTimes = Array.from({ length: 24 }, (_, i) => {
+        const d = new Date(now);
+        d.setHours(now.getHours() + i);
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:00`;
+      });
+      const hourlyTemps = Array.from({ length: 24 }, (_, i) => Math.round(14 + 5 * Math.sin((i - 6) * Math.PI / 12)));
       return {
         isDemo: true,
         current: {
@@ -262,8 +321,15 @@
           wind_speed_10m: 3.4,
           precipitation: 0,
         },
+        hourly: {
+          time: hourlyTimes,
+          temperature_2m: hourlyTemps,
+          apparent_temperature: hourlyTemps.map((t) => t - 1),
+          weather_code: hourlyTimes.map((_, i) => (i >= 9 && i <= 14 ? 61 : 2)),
+          precipitation_probability: hourlyTimes.map((_, i) => (i >= 9 && i <= 14 ? 60 : 10)),
+        },
         daily: {
-          time: times,
+          time: dailyTimes,
           weather_code: [2, 61, 0, 1, 3, 0, 2],
           temperature_2m_max: [21, 17, 22, 23, 19, 20, 22],
           temperature_2m_min: [13, 12, 11, 13, 14, 10, 12],
@@ -281,6 +347,7 @@
       const [errorMsg, setErrorMsg] = useState('');
       const [darkMode, setDarkMode] = useState(false);
       const [updatedAt, setUpdatedAt] = useState('');
+      const [chartMode, setChartMode] = useState('hourly'); // 'hourly' | 'daily'
 
       const fetchWeatherData = async (lat, lon, label) => {
         setLoading(true);
@@ -296,6 +363,12 @@
             'weather_code',
             'wind_speed_10m',
             'precipitation',
+          ].join(','));
+          url.searchParams.set('hourly', [
+            'temperature_2m',
+            'apparent_temperature',
+            'weather_code',
+            'precipitation_probability',
           ].join(','));
           url.searchParams.set('daily', [
             'weather_code',
@@ -370,6 +443,28 @@
           precipProb: weather.daily.precipitation_probability_max[0] ?? 0,
           windSpeed: weather.current.wind_speed_10m,
         });
+      }, [weather]);
+
+      // 現在時刻以降24時間分（3時間おき・最大8件）を抽出
+      const hourlyItems = useMemo(() => {
+        if (!weather || !weather.hourly || !weather.hourly.time) return [];
+        const times = weather.hourly.time;
+        const now = new Date();
+        let startIdx = times.findIndex((t) => new Date(t) >= now);
+        if (startIdx < 0) startIdx = 0;
+        const result = [];
+        for (let i = startIdx; i < times.length && result.length < 8; i += 3) {
+          const timeStr = times[i];
+          const hourPart = timeStr.split('T')[1]?.slice(0, 5) || timeStr;
+          result.push({
+            time: timeStr,
+            label: hourPart,
+            temp: weather.hourly.temperature_2m[i],
+            weatherCode: weather.hourly.weather_code[i],
+            precipProb: weather.hourly.precipitation_probability[i] ?? 0,
+          });
+        }
+        return result;
       }, [weather]);
 
       const bgClass = useMemo(() => {
@@ -540,38 +635,86 @@
                     </div>
                   </section>
 
-                  {/* 週間予報 */}
+                  {/* 予報・気温推移（時間別 / 7日間 切替） */}
                   <section className="bg-white/85 dark:bg-slate-800/85 backdrop-blur-md rounded-3xl p-6 shadow-sm border border-white/60 dark:border-slate-700 space-y-4">
-                    <h2 className="text-base font-bold flex items-center gap-2">
-                      <span>📅</span> 7日間の予報・気温推移
-                    </h2>
-
-                    <div className="flex gap-3 overflow-x-auto pb-2 no-scrollbar">
-                      {weather.daily.time.map((dateStr, idx) => {
-                        const info = getWeatherInfo(weather.daily.weather_code[idx]);
-                        return (
-                          <div
-                            key={dateStr}
-                            className="min-w-[88px] flex-1 bg-slate-50 dark:bg-slate-700/60 rounded-2xl p-3 text-center space-y-1.5"
-                          >
-                            <div className="text-xs font-bold">{formatDay(dateStr, idx)}</div>
-                            <div className="text-2xl">{info.emoji}</div>
-                            <div className="text-xs font-semibold">
-                              <span className="text-orange-500">{Math.round(weather.daily.temperature_2m_max[idx])}°</span>
-                              <span className="mx-1 text-slate-400">/</span>
-                              <span className="text-blue-500">{Math.round(weather.daily.temperature_2m_min[idx])}°</span>
-                            </div>
-                            <div className="text-[11px] text-sky-600 dark:text-sky-400">
-                              💧 {weather.daily.precipitation_probability_max[idx] ?? 0}%
-                            </div>
-                          </div>
-                        );
-                      })}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="text-base font-bold flex items-center gap-2">
+                        <span>{chartMode === 'hourly' ? '🕒' : '📅'}</span>
+                        {chartMode === 'hourly' ? '時間別の予報・気温推移' : '7日間の予報・気温推移'}
+                      </h2>
+                      <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-700 p-1 text-xs font-semibold">
+                        <button
+                          type="button"
+                          onClick={() => setChartMode('hourly')}
+                          className={`px-3 py-1 rounded-lg transition ${chartMode === 'hourly' ? 'bg-white dark:bg-slate-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-slate-500 dark:text-slate-300'}`}
+                        >
+                          時間別
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setChartMode('daily')}
+                          className={`px-3 py-1 rounded-lg transition ${chartMode === 'daily' ? 'bg-white dark:bg-slate-600 text-sky-600 dark:text-sky-300 shadow-sm' : 'text-slate-500 dark:text-slate-300'}`}
+                        >
+                          7日間
+                        </button>
+                      </div>
                     </div>
 
-                    <div className="pt-2">
-                      <TempChart daily={weather.daily} />
-                    </div>
+                    {chartMode === 'hourly' ? (
+                      <>
+                        <div className="flex gap-3 overflow-x-auto pb-2 no-scrollbar">
+                          {hourlyItems.map((item) => {
+                            const info = getWeatherInfo(item.weatherCode);
+                            return (
+                              <div
+                                key={item.time}
+                                className="min-w-[82px] flex-1 bg-slate-50 dark:bg-slate-700/60 rounded-2xl p-3 text-center space-y-1.5"
+                              >
+                                <div className="text-xs font-bold">{item.label}</div>
+                                <div className="text-2xl">{info.emoji}</div>
+                                <div className="text-xs font-semibold text-sky-600 dark:text-sky-400">
+                                  {Math.round(item.temp)}°
+                                </div>
+                                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  💧 {item.precipProb}%
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                        <div className="pt-2">
+                          <HourlyTempChart items={hourlyItems} />
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="flex gap-3 overflow-x-auto pb-2 no-scrollbar">
+                          {weather.daily.time.map((dateStr, idx) => {
+                            const info = getWeatherInfo(weather.daily.weather_code[idx]);
+                            return (
+                              <div
+                                key={dateStr}
+                                className="min-w-[88px] flex-1 bg-slate-50 dark:bg-slate-700/60 rounded-2xl p-3 text-center space-y-1.5"
+                              >
+                                <div className="text-xs font-bold">{formatDay(dateStr, idx)}</div>
+                                <div className="text-2xl">{info.emoji}</div>
+                                <div className="text-xs font-semibold">
+                                  <span className="text-orange-500">{Math.round(weather.daily.temperature_2m_max[idx])}°</span>
+                                  <span className="mx-1 text-slate-400">/</span>
+                                  <span className="text-blue-500">{Math.round(weather.daily.temperature_2m_min[idx])}°</span>
+                                </div>
+                                <div className="text-[11px] text-sky-600 dark:text-sky-400">
+                                  💧 {weather.daily.precipitation_probability_max[idx] ?? 0}%
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                        <div className="pt-2">
+                          <TempChart daily={weather.daily} formatDay={formatDay} />
+                        </div>
+                      </>
+                    )}
                   </section>
                 </>
               )}
