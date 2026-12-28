@@ -17,7 +17,6 @@
     }
   </script>
   <style>
-    /* 横スクロールバーをすっきり表示 */
     .no-scrollbar::-webkit-scrollbar {
       display: none;
     }
@@ -33,7 +32,6 @@
   <script type="text/babel">
     const { useState, useEffect, useMemo } = React;
 
-    // 都市リスト
     const CITIES = [
       { id: 'geo', name: '現在地（自動取得）', lat: null, lon: null },
       { id: 'tokyo', name: '東京', lat: 35.68, lon: 139.76 },
@@ -43,7 +41,6 @@
       { id: 'naha', name: '那覇', lat: 26.21, lon: 127.68 },
     ];
 
-    // WMO天気コード変換
     function getWeatherInfo(code) {
       if (code === 0) return { label: '快晴', emoji: '☀️', type: 'sunny' };
       if (code >= 1 && code <= 3) return { label: '晴れ時々曇り', emoji: '🌤️', type: 'partly' };
@@ -58,14 +55,57 @@
       return { label: '曇り', emoji: '☁️', type: 'cloudy' };
     }
 
-    // 服装提案ロジック
-    function getOutfitSuggestion({ temp, apparentTemp, humidity, weatherCode, precipProb, windSpeed }) {
+    function getUvInfo(uv) {
+      const v = Number(uv);
+      if (!Number.isFinite(v)) return { label: '—', badge: 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300', advice: '' };
+      if (v >= 11) return { label: '極めて強い', badge: 'bg-purple-100 text-purple-800 dark:bg-purple-900/50 dark:text-purple-200', advice: '日中の外出は極力控え、UV対策を徹底' };
+      if (v >= 8) return { label: '非常に強い', badge: 'bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-200', advice: '日焼け止め・サングラス・帽子が必須' };
+      if (v >= 6) return { label: '強い', badge: 'bg-orange-100 text-orange-800 dark:bg-orange-900/50 dark:text-orange-200', advice: '日焼け止めと帽子・日傘を推奨' };
+      if (v >= 3) return { label: '中程度', badge: 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200', advice: '長時間外にいるなら日焼け止めを' };
+      return { label: '弱い', badge: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200', advice: 'UV対策の優先度は低め' };
+    }
+
+    function getAqiInfo(aqi) {
+      const v = Number(aqi);
+      if (!Number.isFinite(v)) return { label: '取得対象外', badge: 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300', level: 'unknown' };
+      if (v <= 20) return { label: '非常に良好', badge: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200', level: 'good' };
+      if (v <= 40) return { label: '良好', badge: 'bg-teal-100 text-teal-800 dark:bg-teal-900/50 dark:text-teal-200', level: 'fair' };
+      if (v <= 60) return { label: 'やや悪い', badge: 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200', level: 'moderate' };
+      if (v <= 80) return { label: '悪い', badge: 'bg-orange-100 text-orange-800 dark:bg-orange-900/50 dark:text-orange-200', level: 'poor' };
+      return { label: '非常に悪い', badge: 'bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-200', level: 'very_poor' };
+    }
+
+    function getPollenSummary(airQuality) {
+      if (!airQuality || !airQuality.current) {
+        return { total: null, label: '対象外', note: 'Open-Meteoの花粉データは地域により未提供です' };
+      }
+      const c = airQuality.current;
+      const fields = [
+        c.alder_pollen,
+        c.birch_pollen,
+        c.grass_pollen,
+        c.mugwort_pollen,
+        c.olive_pollen,
+        c.ragweed_pollen,
+      ].filter((v) => typeof v === 'number' && Number.isFinite(v));
+
+      if (fields.length === 0) {
+        return { total: null, label: '地域データなし', note: '国内は欠損となる場合があります' };
+      }
+      const total = Math.round(fields.reduce((a, b) => a + b, 0));
+      if (total >= 80) return { total, label: '非常に多い', note: '花粉症対策マスク・メガネ推奨' };
+      if (total >= 30) return { total, label: '多い', note: '対策グッズを用意すると安心' };
+      if (total >= 10) return { total, label: 'やや多い', note: '敏感な方は対策を' };
+      return { total, label: '少ない', note: '飛散は控えめ' };
+    }
+
+    function getOutfitSuggestion({ temp, apparentTemp, humidity, weatherCode, precipProb, windSpeed, uvIndex, aqi, pollenTotal }) {
       const t = apparentTemp ?? temp;
       let base = [];
       let outer = [];
       let accessories = [];
       let tips = [];
-      let level = 'warm'; // hot, warm, mild, cool, cold, freezing
+      let level = 'warm';
 
       if (t >= 28) {
         level = 'hot';
@@ -123,6 +163,22 @@
         tips.push('空気が乾燥しています。保湿ケアを意識しましょう');
       }
 
+      // UV指数を考慮
+      if (typeof uvIndex === 'number' && Number.isFinite(uvIndex) && uvIndex >= 6) {
+        accessories.push('日焼け止め', 'サングラス');
+        if (level === 'hot' || level === 'warm') accessories.push('つば広帽子');
+        tips.push(`UV指数が${uvIndex.toFixed(1)}と高めです。紫外線対策を忘れずに`);
+      }
+
+      // 空気質（AQI）・花粉を考慮
+      if (typeof aqi === 'number' && Number.isFinite(aqi) && aqi >= 61) {
+        accessories.push('マスク');
+        tips.push('空気質（AQI）がやや悪化しています。長時間の屋外運動は控えめに');
+      } else if (typeof pollenTotal === 'number' && Number.isFinite(pollenTotal) && pollenTotal >= 30) {
+        accessories.push('花粉対策マスク');
+        tips.push('花粉の飛散が多めです。帰宅時は上着を払ってから入室を');
+      }
+
       let summary = '';
       if (t >= 25) summary = '今日は暑め。涼しく過ごせる服装がおすすめ';
       else if (t >= 18) summary = '過ごしやすい気温。軽めの羽織りがあると安心';
@@ -140,7 +196,6 @@
       };
     }
 
-    // 服装のSVGイラストコンポーネント
     function OutfitIllustration({ level, needUmbrella }) {
       const colors = {
         hot: { shirt: '#38bdf8', outer: 'none', pants: '#475569', scarf: 'none' },
@@ -154,7 +209,6 @@
 
       return (
         <svg viewBox="0 0 160 180" className="w-36 h-40 mx-auto drop-shadow-sm">
-          {/* 傘（必要な場合） */}
           {needUmbrella && (
             <g transform="translate(10, 0)">
               <path d="M105,65 Q125,20 148,65 Z" fill="#0ea5e9" opacity="0.9" />
@@ -162,41 +216,32 @@
               <path d="M126,145 Q126,154 118,154 Q112,154 112,147" fill="none" stroke="#334155" strokeWidth="3" strokeLinecap="round" />
             </g>
           )}
-          {/* 顔 */}
           <circle cx="72" cy="34" r="18" fill="#fed7aa" />
           <path d="M54,30 Q72,10 90,30 Q84,22 72,22 Q60,22 54,30 Z" fill="#475569" />
-          {/* 寒いときのニット帽 */}
           {level === 'freezing' && (
             <path d="M53,28 Q72,6 91,28 Z" fill="#ef4444" />
           )}
-          {/* 首 */}
           <rect x="66" y="50" width="12" height="10" fill="#fdba74" />
-          {/* ボトムス */}
           <path d="M52,110 L92,110 L96,162 L78,162 L72,126 L66,162 L48,162 Z" fill={c.pants} />
-          {/* インナー / トップス */}
           <path d="M46,60 L98,60 L108,95 L96,100 L90,78 L90,114 L54,114 L54,78 L48,100 L36,95 Z" fill={c.shirt} />
-          {/* アウター */}
           {c.outer !== 'none' && (
             <g>
               <path d="M44,58 L66,58 L66,116 L46,116 L46,80 L36,102 L26,96 Z" fill={c.outer} />
               <path d="M100,58 L78,58 L78,116 L98,116 L98,80 L108,102 L118,96 Z" fill={c.outer} />
             </g>
           )}
-          {/* マフラー */}
           {c.scarf !== 'none' && (
             <g>
               <rect x="56" y="52" width="32" height="12" rx="6" fill={c.scarf} />
               <rect x="74" y="60" width="10" height="24" rx="4" fill={c.scarf} />
             </g>
           )}
-          {/* 靴 */}
           <ellipse cx="57" cy="166" rx="10" ry="5" fill="#1e293b" />
           <ellipse cx="87" cy="166" rx="10" ry="5" fill="#1e293b" />
         </svg>
       );
     }
 
-    // 7日間気温推移グラフ（曜日ラベル付き）
     function TempChart({ daily, formatDay }) {
       if (!daily || !daily.time) return null;
       const maxTemps = daily.temperature_2m_max;
@@ -248,7 +293,6 @@
       );
     }
 
-    // 時間別（3時間おき）気温推移グラフ（時刻ラベル付き）
     function HourlyTempChart({ items }) {
       if (!items || items.length === 0) return null;
       const temps = items.map((item) => item.temp);
@@ -295,7 +339,6 @@
       );
     }
 
-    // デモデータ（通信エラー時）
     function getDemoWeather() {
       const now = new Date();
       now.setMinutes(0, 0, 0);
@@ -327,6 +370,7 @@
           apparent_temperature: hourlyTemps.map((t) => t - 1),
           weather_code: hourlyTimes.map((_, i) => (i >= 9 && i <= 14 ? 61 : 2)),
           precipitation_probability: hourlyTimes.map((_, i) => (i >= 9 && i <= 14 ? 60 : 10)),
+          uv_index: hourlyTimes.map((_, i) => (i >= 6 && i <= 17 ? 5.2 : 0)),
         },
         daily: {
           time: dailyTimes,
@@ -334,29 +378,46 @@
           temperature_2m_max: [21, 17, 22, 23, 19, 20, 22],
           temperature_2m_min: [13, 12, 11, 13, 14, 10, 12],
           precipitation_probability_max: [20, 80, 10, 10, 30, 0, 20],
+          uv_index_max: [5.5, 3.1, 6.4, 7.0, 4.2, 5.8, 5.0],
+        },
+      };
+    }
+
+    function getDemoAirQuality() {
+      return {
+        current: {
+          european_aqi: 28,
+          pm2_5: 8.4,
+          pm10: 14.2,
+          alder_pollen: null,
+          birch_pollen: null,
+          grass_pollen: null,
+          mugwort_pollen: null,
+          olive_pollen: null,
+          ragweed_pollen: null,
         },
       };
     }
 
     function App() {
       const [selectedCity, setSelectedCity] = useState('geo');
-      const [coords, setCoords] = useState(null);
       const [cityLabel, setCityLabel] = useState('取得中...');
       const [weather, setWeather] = useState(null);
+      const [airQuality, setAirQuality] = useState(null);
       const [loading, setLoading] = useState(true);
       const [errorMsg, setErrorMsg] = useState('');
       const [darkMode, setDarkMode] = useState(false);
       const [updatedAt, setUpdatedAt] = useState('');
-      const [chartMode, setChartMode] = useState('hourly'); // 'hourly' | 'daily'
+      const [chartMode, setChartMode] = useState('hourly');
 
       const fetchWeatherData = async (lat, lon, label) => {
         setLoading(true);
         setErrorMsg('');
         try {
-          const url = new URL('https://api.open-meteo.com/v1/forecast');
-          url.searchParams.set('latitude', lat);
-          url.searchParams.set('longitude', lon);
-          url.searchParams.set('current', [
+          const weatherUrl = new URL('https://api.open-meteo.com/v1/forecast');
+          weatherUrl.searchParams.set('latitude', lat);
+          weatherUrl.searchParams.set('longitude', lon);
+          weatherUrl.searchParams.set('current', [
             'temperature_2m',
             'relative_humidity_2m',
             'apparent_temperature',
@@ -364,29 +425,62 @@
             'wind_speed_10m',
             'precipitation',
           ].join(','));
-          url.searchParams.set('hourly', [
+          weatherUrl.searchParams.set('hourly', [
             'temperature_2m',
             'apparent_temperature',
             'weather_code',
             'precipitation_probability',
+            'uv_index',
           ].join(','));
-          url.searchParams.set('daily', [
+          weatherUrl.searchParams.set('daily', [
             'weather_code',
             'temperature_2m_max',
             'temperature_2m_min',
             'precipitation_probability_max',
+            'uv_index_max',
           ].join(','));
-          url.searchParams.set('timezone', 'auto');
-          url.searchParams.set('forecast_days', '7');
+          weatherUrl.searchParams.set('timezone', 'auto');
+          weatherUrl.searchParams.set('forecast_days', '7');
 
-          const res = await fetch(url);
-          if (!res.ok) throw new Error('API Error');
-          const data = await res.json();
-          setWeather({ ...data, isDemo: false });
+          const aqUrl = new URL('https://air-quality-api.open-meteo.com/v1/air-quality');
+          aqUrl.searchParams.set('latitude', lat);
+          aqUrl.searchParams.set('longitude', lon);
+          aqUrl.searchParams.set('current', [
+            'european_aqi',
+            'pm2_5',
+            'pm10',
+            'alder_pollen',
+            'birch_pollen',
+            'grass_pollen',
+            'mugwort_pollen',
+            'olive_pollen',
+            'ragweed_pollen',
+          ].join(','));
+          aqUrl.searchParams.set('timezone', 'auto');
+
+          const [weatherRes, aqRes] = await Promise.allSettled([
+            fetch(weatherUrl),
+            fetch(aqUrl),
+          ]);
+
+          if (weatherRes.status !== 'fulfilled' || !weatherRes.value.ok) {
+            throw new Error('Weather API Error');
+          }
+          const weatherData = await weatherRes.value.json();
+          setWeather({ ...weatherData, isDemo: false });
+
+          if (aqRes.status === 'fulfilled' && aqRes.value.ok) {
+            const aqData = await aqRes.value.json();
+            setAirQuality(aqData);
+          } else {
+            setAirQuality(null);
+          }
+
           setCityLabel(label);
           setUpdatedAt(new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }));
         } catch (err) {
           setWeather(getDemoWeather());
+          setAirQuality(getDemoAirQuality());
           setCityLabel(`${label}（デモデータ）`);
           setErrorMsg('天気データの取得に失敗したため、デモデータを表示しています。');
           setUpdatedAt(new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }));
@@ -406,7 +500,6 @@
         navigator.geolocation.getCurrentPosition(
           (pos) => {
             const { latitude, longitude } = pos.coords;
-            setCoords({ lat: latitude, lon: longitude });
             fetchWeatherData(latitude, longitude, '現在地');
           },
           () => {
@@ -433,6 +526,24 @@
         return getWeatherInfo(weather.current.weather_code);
       }, [weather]);
 
+      const currentUv = useMemo(() => {
+        if (!weather) return null;
+        if (weather.hourly?.time && weather.hourly?.uv_index) {
+          const now = new Date();
+          const idx = weather.hourly.time.findIndex((t) => new Date(t) >= now);
+          if (idx >= 0 && typeof weather.hourly.uv_index[idx] === 'number') {
+            return weather.hourly.uv_index[idx];
+          }
+        }
+        const maxUv = weather.daily?.uv_index_max?.[0];
+        return typeof maxUv === 'number' ? maxUv : null;
+      }, [weather]);
+
+      const uvInfo = useMemo(() => getUvInfo(currentUv), [currentUv]);
+      const aqiValue = airQuality?.current?.european_aqi ?? null;
+      const aqiInfo = useMemo(() => getAqiInfo(aqiValue), [aqiValue]);
+      const pollenInfo = useMemo(() => getPollenSummary(airQuality), [airQuality]);
+
       const outfit = useMemo(() => {
         if (!weather) return null;
         return getOutfitSuggestion({
@@ -442,10 +553,12 @@
           weatherCode: weather.current.weather_code,
           precipProb: weather.daily.precipitation_probability_max[0] ?? 0,
           windSpeed: weather.current.wind_speed_10m,
+          uvIndex: currentUv,
+          aqi: aqiValue,
+          pollenTotal: pollenInfo.total,
         });
-      }, [weather]);
+      }, [weather, currentUv, aqiValue, pollenInfo.total]);
 
-      // 現在時刻以降24時間分（3時間おき・最大8件）を抽出
       const hourlyItems = useMemo(() => {
         if (!weather || !weather.hourly || !weather.hourly.time) return [];
         const times = weather.hourly.time;
@@ -462,6 +575,7 @@
             temp: weather.hourly.temperature_2m[i],
             weatherCode: weather.hourly.weather_code[i],
             precipProb: weather.hourly.precipitation_probability[i] ?? 0,
+            uv: weather.hourly.uv_index?.[i] ?? 0,
           });
         }
         return result;
@@ -490,7 +604,6 @@
           <div className={`min-h-screen bg-gradient-to-br ${bgClass} transition-colors duration-500 p-4 sm:p-6`}>
             <div className="max-w-3xl mx-auto space-y-5">
 
-              {/* ヘッダー */}
               <header className="flex flex-wrap items-center justify-between gap-3 bg-white/80 dark:bg-slate-800/80 backdrop-blur-md rounded-2xl p-4 shadow-sm border border-white/60 dark:border-slate-700">
                 <div>
                   <h1 className="text-lg font-bold flex items-center gap-2">
@@ -536,14 +649,12 @@
                 </div>
               </header>
 
-              {/* エラー・お知らせ */}
               {errorMsg && (
                 <div className="text-xs bg-amber-50 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-700 rounded-xl px-4 py-2.5">
                   ℹ️ {errorMsg}
                 </div>
               )}
 
-              {/* ローディング */}
               {loading && (
                 <div className="bg-white/80 dark:bg-slate-800/80 rounded-2xl p-12 text-center shadow-sm">
                   <div className="text-3xl mb-2 animate-bounce">🌤️</div>
@@ -586,6 +697,55 @@
                           <div className="text-lg font-bold">{weather.daily.precipitation_probability_max[0] ?? 0}%</div>
                         </div>
                       </div>
+                    </div>
+                  </section>
+
+                  {/* UV指数 + 空気質（AQI）＋花粉情報 */}
+                  <section className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="bg-white/85 dark:bg-slate-800/85 backdrop-blur-md rounded-3xl p-5 shadow-sm border border-white/60 dark:border-slate-700 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <h2 className="text-sm font-bold flex items-center gap-1.5">
+                          <span>🕶️</span> UV指数
+                        </h2>
+                        <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${uvInfo.badge}`}>
+                          {uvInfo.label}
+                        </span>
+                      </div>
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-3xl font-extrabold">
+                          {currentUv !== null ? currentUv.toFixed(1) : '—'}
+                        </span>
+                        <span className="text-xs text-slate-500 dark:text-slate-400">
+                          本日最大: {typeof weather.daily?.uv_index_max?.[0] === 'number' ? weather.daily.uv_index_max[0].toFixed(1) : '—'}
+                        </span>
+                      </div>
+                      {uvInfo.advice && (
+                        <p className="text-xs text-slate-600 dark:text-slate-300">{uvInfo.advice}</p>
+                      )}
+                    </div>
+
+                    <div className="bg-white/85 dark:bg-slate-800/85 backdrop-blur-md rounded-3xl p-5 shadow-sm border border-white/60 dark:border-slate-700 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <h2 className="text-sm font-bold flex items-center gap-1.5">
+                          <span>🍃</span> 空気質（AQI）＋花粉
+                        </h2>
+                        <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${aqiInfo.badge}`}>
+                          {aqiInfo.label}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-baseline gap-3">
+                        <div>
+                          <span className="text-3xl font-extrabold">{aqiValue !== null ? Math.round(aqiValue) : '—'}</span>
+                          <span className="text-xs text-slate-500 dark:text-slate-400 ml-1">AQI</span>
+                        </div>
+                        <div className="text-xs text-slate-600 dark:text-slate-300">
+                          花粉: <span className="font-bold">{pollenInfo.total !== null ? `${pollenInfo.total}（${pollenInfo.label}）` : pollenInfo.label}</span>
+                        </div>
+                      </div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {airQuality?.current?.pm2_5 != null ? `PM2.5: ${airQuality.current.pm2_5} µg/m³ / ` : ''}
+                        {pollenInfo.note}
+                      </p>
                     </div>
                   </section>
 
