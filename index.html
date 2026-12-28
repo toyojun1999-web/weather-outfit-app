@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="nasa-apod-key" content="__VITE_NASA_APOD_API_KEY__" />
+  <meta name="nasa-apod-key" content="DEMO_KEY" />
   <title>お天気＆服装・天体ダッシュボード</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
@@ -11,6 +11,15 @@
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
   <script>
     tailwind.config = { darkMode: 'class' };
+    window.__BOOT_ERRORS__ = [];
+    window.addEventListener('error', (e) => {
+      window.__BOOT_ERRORS__.push(e.message || 'Script error');
+      const box = document.getElementById('boot-error');
+      if (box) {
+        box.classList.remove('hidden');
+        box.textContent = '起動エラー: ' + window.__BOOT_ERRORS__.join(' / ');
+      }
+    });
   </script>
   <style>
     .no-scrollbar::-webkit-scrollbar { display: none; }
@@ -18,43 +27,19 @@
   </style>
 </head>
 <body>
+  <div id="boot-error" class="hidden m-4 p-4 rounded-xl bg-rose-950 text-rose-100 text-xs font-mono"></div>
   <div id="root"></div>
 
   <script type="text/babel" data-presets="react">
     const { useState, useEffect, useMemo } = React;
 
-    class ErrorBoundary extends React.Component {
-      constructor(props) {
-        super(props);
-        this.state = { error: null };
-      }
-      static getDerivedStateFromError(error) {
-        return { error };
-      }
-      render() {
-        if (this.state.error) {
-          return (
-            <div className="min-h-screen bg-slate-950 text-slate-100 p-6 flex items-center justify-center">
-              <div className="max-w-lg w-full bg-slate-900 border border-rose-500/50 rounded-2xl p-5 space-y-2">
-                <h1 className="text-base font-bold text-rose-400">表示エラーが発生しました</h1>
-                <p className="text-xs text-slate-300 break-all">{String(this.state.error?.message || this.state.error)}</p>
-              </div>
-            </div>
-          );
-        }
-        return this.props.children;
-      }
-    }
-
     function resolveNasaApodKey() {
-      if (typeof window !== 'undefined' && window.__ENV__ && window.__ENV__.VITE_NASA_APOD_API_KEY) {
+      if (window.__ENV__ && window.__ENV__.VITE_NASA_APOD_API_KEY) {
         return String(window.__ENV__.VITE_NASA_APOD_API_KEY).trim();
       }
       const meta = document.querySelector('meta[name="nasa-apod-key"]');
       const metaVal = meta ? (meta.getAttribute('content') || '').trim() : '';
-      if (metaVal && !metaVal.includes('VITE_NASA_APOD_API_KEY') && !metaVal.startsWith('__')) {
-        return metaVal;
-      }
+      if (metaVal && !metaVal.includes('VITE_NASA_APOD_API_KEY')) return metaVal;
       try {
         const saved = localStorage.getItem('nasa_apod_api_key');
         if (saved && saved.trim()) return saved.trim();
@@ -71,128 +56,6 @@
       { id: 'naha', name: '那覇', lat: 26.21, lon: 127.68 },
     ];
 
-    const METEOR_SHOWERS = [
-      { name: 'しぶんぎ座流星群', peak: '1月4日頃', zhr: 120, months: [1] },
-      { name: 'みずがめ座η流星群', peak: '5月6日頃', zhr: 50, months: [5] },
-      { name: 'ペルセウス座流星群', peak: '8月13日頃', zhr: 100, months: [8] },
-      { name: 'オリオン座流星群', peak: '10月21日頃', zhr: 20, months: [10] },
-      { name: 'しし座流星群', peak: '11月18日頃', zhr: 15, months: [11] },
-      { name: 'ふたご座流星群', peak: '12月14日頃', zhr: 150, months: [12] },
-    ];
-
-    const ECLIPSES = [
-      { type: '部分月食（参考予定）', date: '2026-08-28', note: '天候と地域条件を確認' },
-      { type: '皆既日食（参考予定）', date: '2027-08-02', note: '国内は条件外・海外遠征向け' },
-    ];
-
-    const CONSTELLATIONS = {
-      spring: ['おとめ座', 'しし座', 'おおぐま座'],
-      summer: ['白鳥座', 'こと座', 'さそり座'],
-      autumn: ['ペガスス座', 'アンドロメダ座', 'カシオペヤ座'],
-      winter: ['オリオン座', 'おうし座', 'おおいぬ座'],
-    };
-
-    const SEASON_PLANETS = {
-      spring: [
-        { name: '火星', note: '春の宵空で赤みを帯びた輝きを探しやすい時期' },
-        { name: '木星', note: '双眼鏡でも衛星の動きを追いやすい' },
-      ],
-      summer: [
-        { name: '土星', note: '夏の夜更け〜未明にかけて環の観測が狙い目' },
-        { name: '木星', note: '明け方前後の高度上昇に注目' },
-      ],
-      autumn: [
-        { name: '土星', note: '宵の南天で位置を把握しやすいシーズン' },
-        { name: '金星', note: '日没後の西空で宵の明星として目立つ' },
-      ],
-      winter: [
-        { name: '木星', note: '冬の澄んだ空気で明るく観察しやすい' },
-        { name: '金星', note: '夕空または明け方の低空で存在感大' },
-      ],
-    };
-
-    function PlanetSvg({ name }) {
-      if (name === '土星') {
-        return (
-          <svg viewBox="0 0 48 32" className="w-9 h-6 shrink-0" aria-hidden="true">
-            <ellipse cx="24" cy="17" rx="20" ry="5.5" fill="none" stroke="#eab308" strokeWidth="3" transform="rotate(-16 24 17)" />
-            <circle cx="24" cy="16" r="9.5" fill="#fde047" />
-          </svg>
-        );
-      }
-      if (name === '木星') {
-        return (
-          <svg viewBox="0 0 36 36" className="w-7 h-7 shrink-0" aria-hidden="true">
-            <circle cx="18" cy="18" r="14" fill="#e2b48a" />
-            <rect x="6" y="12" width="24" height="4" fill="#b4693e" />
-            <rect x="6" y="20" width="24" height="4" fill="#9c522b" />
-          </svg>
-        );
-      }
-      if (name === '火星') {
-        return (
-          <svg viewBox="0 0 36 36" className="w-7 h-7 shrink-0" aria-hidden="true">
-            <circle cx="18" cy="18" r="14" fill="#ea580c" />
-            <circle cx="13" cy="13" r="4" fill="#c2410c" opacity="0.7" />
-          </svg>
-        );
-      }
-      return (
-        <svg viewBox="0 0 36 36" className="w-7 h-7 shrink-0" aria-hidden="true">
-          <circle cx="18" cy="18" r="14" fill="#facc15" />
-        </svg>
-      );
-    }
-
-    function getWeatherInfo(code) {
-      if (code === 0) return { label: '快晴', emoji: '☀️', type: 'sunny' };
-      if (code >= 1 && code <= 3) return { label: '晴れ時々曇り', emoji: '🌤️', type: 'partly' };
-      if (code === 45 || code === 48) return { label: '霧', emoji: '🌫️', type: 'cloudy' };
-      if (code >= 51 && code <= 57) return { label: '霧雨', emoji: '🌦️', type: 'rain' };
-      if (code >= 61 && code <= 65) return { label: '雨', emoji: '🌧️', type: 'rain' };
-      if (code >= 71 && code <= 77) return { label: '雪', emoji: '❄️', type: 'snow' };
-      if (code >= 95) return { label: '雷雨', emoji: '⛈️', type: 'thunder' };
-      return { label: '曇り', emoji: '☁️', type: 'cloudy' };
-    }
-
-    function getUvInfo(uv) {
-      const v = Number(uv);
-      if (!Number.isFinite(v)) return { label: '—', badge: 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300', advice: '' };
-      if (v >= 8) return { label: '非常に強い', badge: 'bg-rose-100 text-rose-800', advice: '日焼け止め・帽子が必須' };
-      if (v >= 6) return { label: '強い', badge: 'bg-orange-100 text-orange-800', advice: 'UV対策を推奨' };
-      if (v >= 3) return { label: '中程度', badge: 'bg-amber-100 text-amber-800', advice: '長時間外なら対策を' };
-      return { label: '弱い', badge: 'bg-emerald-100 text-emerald-800', advice: '優先度は低め' };
-    }
-
-    function getAqiInfo(aqi) {
-      const v = Number(aqi);
-      if (!Number.isFinite(v)) return { label: '取得対象外', badge: 'bg-slate-100 text-slate-600' };
-      if (v <= 40) return { label: '良好', badge: 'bg-emerald-100 text-emerald-800' };
-      if (v <= 60) return { label: 'やや悪い', badge: 'bg-amber-100 text-amber-800' };
-      return { label: '悪い', badge: 'bg-rose-100 text-rose-800' };
-    }
-
-    function getPollenSummary(airQuality) {
-      const c = airQuality && airQuality.current;
-      if (!c) return { total: null, label: '対象外', note: '地域データ未提供' };
-      const fields = [c.alder_pollen, c.birch_pollen, c.grass_pollen, c.mugwort_pollen, c.olive_pollen, c.ragweed_pollen]
-        .filter((v) => typeof v === 'number' && Number.isFinite(v));
-      if (!fields.length) return { total: null, label: '地域データなし', note: '国内は欠損の場合あり' };
-      const total = Math.round(fields.reduce((a, b) => a + b, 0));
-      return { total, label: total >= 30 ? '多い' : '少ない', note: '花粉目安' };
-    }
-
-    function getOutfitSuggestion({ temp, apparentTemp, weatherCode, precipProb = 0, uvIndex = null, gender = 'unisex' }) {
-      const t = apparentTemp != null ? apparentTemp : temp;
-      const base = t >= 23 ? ['半袖・薄手トップス'] : t >= 15 ? ['長袖シャツ・ニット'] : ['厚手ニット・インナー'];
-      const outer = t < 18 ? ['ジャケット・コート'] : [];
-      const accessories = [];
-      if (precipProb >= 40 || (weatherCode >= 51 && weatherCode <= 82)) accessories.push('折りたたみ傘');
-      if (typeof uvIndex === 'number' && uvIndex >= 6) accessories.push('日焼け止め');
-      if (gender === 'female' && t >= 23) accessories.push('日傘');
-      return { base, outer, accessories };
-    }
-
     function ApodSection({ apiKey }) {
       const [apod, setApod] = useState(null);
       const [error, setError] = useState('');
@@ -202,24 +65,24 @@
         const url = new URL('https://api.nasa.gov/planetary/apod');
         url.searchParams.set('api_key', apiKey || 'DEMO_KEY');
         fetch(url.toString())
-          .then((r) => (r.ok ? r.json() : Promise.reject(new Error('APOD Error'))))
+          .then((r) => (r.ok ? r.json() : Promise.reject(new Error('APOD ' + r.status))))
           .then((d) => { if (active) setApod(d); })
-          .catch(() => { if (active) setError('APODを取得できませんでした（キーまたは制限を確認）。'); });
+          .catch((e) => { if (active) setError(String(e.message || e)); });
         return () => { active = false; };
       }, [apiKey]);
 
       return (
         <section className="bg-white/85 dark:bg-slate-800/85 rounded-3xl p-5 shadow-sm space-y-2">
           <h2 className="text-base font-bold">🛰️ 今日の天体写真（NASA APOD）</h2>
-          {error && <p className="text-xs text-amber-600">{error}</p>}
+          {error && <p className="text-xs text-amber-600">取得エラー: {error}</p>}
           {!error && !apod && <p className="text-xs text-slate-500">読み込み中...</p>}
           {apod && (
             <>
               <div className="text-sm font-bold">{apod.title} <span className="text-xs font-normal text-slate-500">({apod.date})</span></div>
-              {apod.media_type === 'image' && (
-                <img src={apod.url} alt={apod.title} className="w-full max-h-96 object-contain rounded-2xl bg-slate-950" />
+              {apod.media_type === 'image' && apod.url && (
+                <img src={apod.url} alt={apod.title || 'APOD'} className="w-full max-h-96 object-contain rounded-2xl bg-slate-950" />
               )}
-              <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-4">{apod.explanation}</p>
+              {apod.explanation && <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-4">{apod.explanation}</p>}
             </>
           )}
         </section>
@@ -231,72 +94,43 @@
       const [selectedCity, setSelectedCity] = useState('geo');
       const [cityLabel, setCityLabel] = useState('東京');
       const [weather, setWeather] = useState(null);
-      const [airQuality, setAirQuality] = useState(null);
       const [darkMode, setDarkMode] = useState(false);
-      const [gender, setGender] = useState('unisex');
       const apiKey = useMemo(() => resolveNasaApodKey(), []);
 
       const fetchWeather = async (lat, lon, label) => {
         setCityLabel(label);
         try {
-          const wUrl = new URL('https://api.open-meteo.com/v1/forecast');
-          wUrl.searchParams.set('latitude', lat);
-          wUrl.searchParams.set('longitude', lon);
-          wUrl.searchParams.set('current', 'temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m');
-          wUrl.searchParams.set('daily', 'temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max');
-          wUrl.searchParams.set('timezone', 'auto');
-
-          const aqUrl = new URL('https://air-quality-api.open-meteo.com/v1/air-quality');
-          aqUrl.searchParams.set('latitude', lat);
-          aqUrl.searchParams.set('longitude', lon);
-          aqUrl.searchParams.set('current', 'european_aqi,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen');
-          aqUrl.searchParams.set('timezone', 'auto');
-
-          const [wRes, aqRes] = await Promise.allSettled([fetch(wUrl), fetch(aqUrl)]);
-          if (wRes.status === 'fulfilled' && wRes.value.ok) setWeather(await wRes.value.json());
-          if (aqRes.status === 'fulfilled' && aqRes.value.ok) setAirQuality(await aqRes.value.json());
+          const url = new URL('https://api.open-meteo.com/v1/forecast');
+          url.searchParams.set('latitude', lat);
+          url.searchParams.set('longitude', lon);
+          url.searchParams.set('current', 'temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m');
+          url.searchParams.set('timezone', 'auto');
+          const res = await fetch(url.toString());
+          if (res.ok) setWeather(await res.json());
         } catch {}
       };
 
       useEffect(() => {
         if (selectedCity === 'geo' && navigator.geolocation) {
           navigator.geolocation.getCurrentPosition(
-            (pos) => fetchWeather(pos.coords.latitude, pos.coords.longitude, '現在地'),
+            (p) => fetchWeather(p.coords.latitude, p.coords.longitude, '現在地'),
             () => fetchWeather(35.68, 139.76, '東京'),
             { timeout: 6000 }
           );
         } else {
-          const city = CITIES.find((c) => c.id === selectedCity) || CITIES[1];
-          fetchWeather(city.lat || 35.68, city.lon || 139.76, city.name);
+          const c = CITIES.find((x) => x.id === selectedCity) || CITIES[1];
+          fetchWeather(c.lat || 35.68, c.lon || 139.76, c.name);
         }
       }, [selectedCity]);
-
-      const now = new Date();
-      const month = now.getMonth() + 1;
-      const season = month >= 3 && month <= 5 ? 'spring' : month >= 6 && month <= 8 ? 'summer' : month >= 9 && month <= 11 ? 'autumn' : 'winter';
-      const wInfo = getWeatherInfo(weather?.current?.weather_code ?? 0);
-      const uv = weather?.daily?.uv_index_max?.[0] ?? null;
-      const uvInfo = getUvInfo(uv);
-      const aqi = airQuality?.current?.european_aqi ?? null;
-      const aqiInfo = getAqiInfo(aqi);
-      const pollen = getPollenSummary(airQuality);
-      const outfit = getOutfitSuggestion({
-        temp: weather?.current?.temperature_2m ?? 15,
-        apparentTemp: weather?.current?.apparent_temperature ?? null,
-        weatherCode: weather?.current?.weather_code ?? 0,
-        precipProb: weather?.daily?.precipitation_probability_max?.[0] ?? 0,
-        uvIndex: uv,
-        gender,
-      });
 
       return (
         <div className={darkMode ? 'dark' : ''}>
           <div className="min-h-screen bg-gradient-to-br from-sky-100 via-blue-50 to-amber-50 dark:from-slate-950 dark:to-indigo-950 text-slate-800 dark:text-slate-100 p-4 sm:p-6">
-            <div className="max-w-4xl mx-auto space-y-4">
+            <div className="max-w-3xl mx-auto space-y-4">
               <header className="flex flex-wrap items-center justify-between gap-2 bg-white/85 dark:bg-slate-800/85 rounded-2xl p-4 shadow-sm">
                 <h1 className="font-bold">📍 {cityLabel}</h1>
                 <div className="flex items-center gap-2">
-                  <button onClick={() => setPage('weather')} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${page === 'weather' ? 'bg-sky-600 text-white' : 'bg-slate-100 dark:bg-slate-700'}`}>天気・服装</button>
+                  <button onClick={() => setPage('weather')} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${page === 'weather' ? 'bg-sky-600 text-white' : 'bg-slate-100 dark:bg-slate-700'}`}>天気</button>
                   <button onClick={() => setPage('astro')} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${page === 'astro' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-700'}`}>天体</button>
                   <select value={selectedCity} onChange={(e) => setSelectedCity(e.target.value)} className="text-xs rounded-lg border px-2 py-1.5 bg-white dark:bg-slate-700">
                     {CITIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -306,52 +140,12 @@
               </header>
 
               {page === 'weather' ? (
-                <>
-                  <section className="bg-white/85 dark:bg-slate-800/85 rounded-3xl p-6 shadow-sm flex items-center justify-between">
-                    <div className="flex items-center gap-4">
-                      <span className="text-5xl">{wInfo.emoji}</span>
-                      <div>
-                        <div className="text-4xl font-extrabold">{weather ? Math.round(weather.current.temperature_2m) : '--'}°C</div>
-                        <div className="text-sm text-slate-500">{wInfo.label}</div>
-                      </div>
-                    </div>
-                    <div className="text-xs space-y-1 text-right">
-                      <div>UV: <span className={`px-2 py-0.5 rounded-full ${uvInfo.badge}`}>{uvInfo.label}</span></div>
-                      <div>AQI: <span className={`px-2 py-0.5 rounded-full ${aqiInfo.badge}`}>{aqi ?? '—'}</span></div>
-                      <div>花粉: {pollen.label}</div>
-                    </div>
-                  </section>
-
-                  <section className="bg-amber-50/90 dark:bg-slate-800/90 rounded-3xl p-5 shadow-sm space-y-2">
-                    <div className="flex items-center justify-between">
-                      <h2 className="font-bold text-sm">👕 服装提案</h2>
-                      <div className="flex gap-1 text-xs">
-                        {[['unisex', 'ユニセックス'], ['male', 'メンズ'], ['female', 'レディース']].map(([id, lbl]) => (
-                          <button key={id} onClick={() => setGender(id)} className={`px-2.5 py-1 rounded-lg ${gender === id ? 'bg-amber-500 text-white' : 'bg-white dark:bg-slate-700'}`}>{lbl}</button>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="text-sm">ベース: {outfit.base.join(' / ')}</div>
-                    {outfit.outer.length > 0 && <div className="text-sm">アウター: {outfit.outer.join(' / ')}</div>}
-                    {outfit.accessories.length > 0 && <div className="text-sm">持ち物: {outfit.accessories.join(' / ')}</div>}
-                  </section>
-                </>
+                <section className="bg-white/85 dark:bg-slate-800/85 rounded-3xl p-6 shadow-sm">
+                  <div className="text-4xl font-extrabold">{weather ? Math.round(weather.current.temperature_2m) : '--'}°C</div>
+                  <div className="text-xs text-slate-500 mt-1">湿度 {weather?.current?.relative_humidity_2m ?? '--'}% / 風速 {weather?.current?.wind_speed_10m ?? '--'}m/s</div>
+                </section>
               ) : (
-                <div className="space-y-4">
-                  <ApodSection apiKey={apiKey} />
-                  <section className="bg-white/85 dark:bg-slate-800/85 rounded-3xl p-5 shadow-sm space-y-2">
-                    <h2 className="font-bold text-sm">🪐 季節の惑星メモ</h2>
-                    {(SEASON_PLANETS[season] || SEASON_PLANETS.winter).map((p) => (
-                      <div key={p.name} className="flex items-center gap-3 text-xs bg-slate-50 dark:bg-slate-900/40 rounded-xl p-2.5">
-                        <PlanetSvg name={p.name} />
-                        <div><div className="font-bold">{p.name}</div><div className="text-slate-500">{p.note}</div></div>
-                      </div>
-                    ))}
-                    <div className="text-xs pt-2">星座: {(CONSTELLATIONS[season] || []).join(' / ')}</div>
-                    <div className="text-xs">流星群: {METEOR_SHOWERS.filter((s) => s.months.includes(month)).map((s) => s.name).join(' / ') || '今月極大なし'}</div>
-                    <div className="text-xs">日食/月食: {ECLIPSES.map((e) => `${e.date} ${e.type}`).join(' / ')}</div>
-                  </section>
-                </div>
+                <ApodSection apiKey={apiKey} />
               )}
             </div>
           </div>
@@ -359,11 +153,7 @@
       );
     }
 
-    ReactDOM.createRoot(document.getElementById('root')).render(
-      <ErrorBoundary>
-        <App />
-      </ErrorBoundary>
-    );
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
   </script>
 </body>
 </html>
