@@ -12,9 +12,10 @@
   <script>
     tailwind.config = { darkMode: 'class' };
     window.__BOOT_ERRORS__ = [];
-    window.addEventListener('error', (e) => {
-      window.__BOOT_ERRORS__.push(e.message || 'Script error');
-      const box = document.getElementById('boot-error');
+    window.addEventListener('error', function (e) {
+      var msg = (e && e.message) ? e.message : 'Script error';
+      window.__BOOT_ERRORS__.push(msg);
+      var box = document.getElementById('boot-error');
       if (box) {
         box.classList.remove('hidden');
         box.textContent = '起動エラー: ' + window.__BOOT_ERRORS__.join(' / ');
@@ -31,97 +32,141 @@
   <div id="root"></div>
 
   <script type="text/babel" data-presets="react">
-    const { useState, useEffect, useMemo } = React;
+    var useState = React.useState;
+    var useEffect = React.useEffect;
+    var useMemo = React.useMemo;
 
     function resolveNasaApodKey() {
       if (window.__ENV__ && window.__ENV__.VITE_NASA_APOD_API_KEY) {
         return String(window.__ENV__.VITE_NASA_APOD_API_KEY).trim();
       }
-      const meta = document.querySelector('meta[name="nasa-apod-key"]');
-      const metaVal = meta ? (meta.getAttribute('content') || '').trim() : '';
-      if (metaVal && !metaVal.includes('VITE_NASA_APOD_API_KEY')) return metaVal;
+      var meta = document.querySelector('meta[name="nasa-apod-key"]');
+      var metaVal = meta ? (meta.getAttribute('content') || '').trim() : '';
+      if (metaVal && metaVal.indexOf('VITE_NASA_APOD_API_KEY') === -1) {
+        return metaVal;
+      }
       try {
-        const saved = localStorage.getItem('nasa_apod_api_key');
+        var saved = localStorage.getItem('nasa_apod_api_key');
         if (saved && saved.trim()) return saved.trim();
-      } catch {}
+      } catch (e) {}
       return 'DEMO_KEY';
     }
 
-    const CITIES = [
+    var CITIES = [
       { id: 'geo', name: '現在地（自動取得）', lat: null, lon: null },
       { id: 'tokyo', name: '東京', lat: 35.68, lon: 139.76 },
       { id: 'osaka', name: '大阪', lat: 34.69, lon: 135.50 },
       { id: 'sapporo', name: '札幌', lat: 43.06, lon: 141.35 },
       { id: 'fukuoka', name: '福岡', lat: 33.59, lon: 130.40 },
-      { id: 'naha', name: '那覇', lat: 26.21, lon: 127.68 },
+      { id: 'naha', name: '那覇', lat: 26.21, lon: 127.68 }
     ];
 
-    function ApodSection({ apiKey }) {
-      const [apod, setApod] = useState(null);
-      const [error, setError] = useState('');
+    function ApodSection(props) {
+      var apiKey = props.apiKey;
+      var stateApod = useState(null);
+      var apod = stateApod[0];
+      var setApod = stateApod[1];
 
-      useEffect(() => {
-        let active = true;
-        const url = new URL('https://api.nasa.gov/planetary/apod');
-        url.searchParams.set('api_key', apiKey || 'DEMO_KEY');
-        fetch(url.toString())
-          .then((r) => (r.ok ? r.json() : Promise.reject(new Error('APOD ' + r.status))))
-          .then((d) => { if (active) setApod(d); })
-          .catch((e) => { if (active) setError(String(e.message || e)); });
-        return () => { active = false; };
+      var stateError = useState('');
+      var error = stateError[0];
+      var setError = stateError[1];
+
+      useEffect(function () {
+        var active = true;
+        var url = 'https://api.nasa.gov/planetary/apod?api_key=' + encodeURIComponent(apiKey || 'DEMO_KEY');
+        fetch(url)
+          .then(function (r) {
+            if (!r.ok) throw new Error('APOD ' + r.status);
+            return r.json();
+          })
+          .then(function (d) {
+            if (active) setApod(d);
+          })
+          .catch(function (e) {
+            if (active) setError(String((e && e.message) || e));
+          });
+        return function () { active = false; };
       }, [apiKey]);
 
       return (
         <section className="bg-white/85 dark:bg-slate-800/85 rounded-3xl p-5 shadow-sm space-y-2">
           <h2 className="text-base font-bold">🛰️ 今日の天体写真（NASA APOD）</h2>
-          {error && <p className="text-xs text-amber-600">取得エラー: {error}</p>}
-          {!error && !apod && <p className="text-xs text-slate-500">読み込み中...</p>}
-          {apod && (
-            <>
-              <div className="text-sm font-bold">{apod.title} <span className="text-xs font-normal text-slate-500">({apod.date})</span></div>
-              {apod.media_type === 'image' && apod.url && (
-                <img src={apod.url} alt={apod.title || 'APOD'} className="w-full max-h-96 object-contain rounded-2xl bg-slate-950" />
-              )}
-              {apod.explanation && <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-4">{apod.explanation}</p>}
-            </>
-          )}
+          {error ? <p className="text-xs text-amber-600">取得エラー: {error}</p> : null}
+          {!error && !apod ? <p className="text-xs text-slate-500">読み込み中...</p> : null}
+          {apod ? (
+            <div>
+              <div className="text-sm font-bold">
+                {apod.title} <span className="text-xs font-normal text-slate-500">({apod.date})</span>
+              </div>
+              {apod.media_type === 'image' && apod.url ? (
+                <img
+                  src={apod.url}
+                  alt={apod.title || 'APOD'}
+                  className="w-full max-h-96 object-contain rounded-2xl bg-slate-950 mt-2"
+                />
+              ) : null}
+              {apod.explanation ? (
+                <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-4 mt-2">
+                  {apod.explanation}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
         </section>
       );
     }
 
     function App() {
-      const [page, setPage] = useState('weather');
-      const [selectedCity, setSelectedCity] = useState('geo');
-      const [cityLabel, setCityLabel] = useState('東京');
-      const [weather, setWeather] = useState(null);
-      const [darkMode, setDarkMode] = useState(false);
-      const apiKey = useMemo(() => resolveNasaApodKey(), []);
+      var statePage = useState('weather');
+      var page = statePage[0];
+      var setPage = statePage[1];
 
-      const fetchWeather = async (lat, lon, label) => {
+      var stateCity = useState('geo');
+      var selectedCity = stateCity[0];
+      var setSelectedCity = stateCity[1];
+
+      var stateLabel = useState('東京');
+      var cityLabel = stateLabel[0];
+      var setCityLabel = stateLabel[1];
+
+      var stateWeather = useState(null);
+      var weather = stateWeather[0];
+      var setWeather = stateWeather[1];
+
+      var stateDark = useState(false);
+      var darkMode = stateDark[0];
+      var setDarkMode = stateDark[1];
+
+      var apiKey = useMemo(function () { return resolveNasaApodKey(); }, []);
+
+      function fetchWeather(lat, lon, label) {
         setCityLabel(label);
-        try {
-          const url = new URL('https://api.open-meteo.com/v1/forecast');
-          url.searchParams.set('latitude', lat);
-          url.searchParams.set('longitude', lon);
-          url.searchParams.set('current', 'temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m');
-          url.searchParams.set('timezone', 'auto');
-          const res = await fetch(url.toString());
-          if (res.ok) setWeather(await res.json());
-        } catch {}
-      };
+        var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon +
+          '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&timezone=auto';
+        fetch(url)
+          .then(function (res) { return res.ok ? res.json() : null; })
+          .then(function (data) { if (data) setWeather(data); })
+          .catch(function () {});
+      }
 
-      useEffect(() => {
+      useEffect(function () {
         if (selectedCity === 'geo' && navigator.geolocation) {
           navigator.geolocation.getCurrentPosition(
-            (p) => fetchWeather(p.coords.latitude, p.coords.longitude, '現在地'),
-            () => fetchWeather(35.68, 139.76, '東京'),
+            function (p) { fetchWeather(p.coords.latitude, p.coords.longitude, '現在地'); },
+            function () { fetchWeather(35.68, 139.76, '東京'); },
             { timeout: 6000 }
           );
         } else {
-          const c = CITIES.find((x) => x.id === selectedCity) || CITIES[1];
+          var found = null;
+          for (var i = 0; i < CITIES.length; i++) {
+            if (CITIES[i].id === selectedCity) { found = CITIES[i]; break; }
+          }
+          var c = found || CITIES[1];
           fetchWeather(c.lat || 35.68, c.lon || 139.76, c.name);
         }
       }, [selectedCity]);
+
+      var current = weather && weather.current ? weather.current : null;
 
       return (
         <div className={darkMode ? 'dark' : ''}>
@@ -130,19 +175,47 @@
               <header className="flex flex-wrap items-center justify-between gap-2 bg-white/85 dark:bg-slate-800/85 rounded-2xl p-4 shadow-sm">
                 <h1 className="font-bold">📍 {cityLabel}</h1>
                 <div className="flex items-center gap-2">
-                  <button onClick={() => setPage('weather')} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${page === 'weather' ? 'bg-sky-600 text-white' : 'bg-slate-100 dark:bg-slate-700'}`}>天気</button>
-                  <button onClick={() => setPage('astro')} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${page === 'astro' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-700'}`}>天体</button>
-                  <select value={selectedCity} onChange={(e) => setSelectedCity(e.target.value)} className="text-xs rounded-lg border px-2 py-1.5 bg-white dark:bg-slate-700">
-                    {CITIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  <button
+                    type="button"
+                    onClick={function () { setPage('weather'); }}
+                    className={'px-3 py-1.5 rounded-lg text-xs font-bold ' + (page === 'weather' ? 'bg-sky-600 text-white' : 'bg-slate-100 dark:bg-slate-700')}
+                  >
+                    天気
+                  </button>
+                  <button
+                    type="button"
+                    onClick={function () { setPage('astro'); }}
+                    className={'px-3 py-1.5 rounded-lg text-xs font-bold ' + (page === 'astro' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-700')}
+                  >
+                    天体
+                  </button>
+                  <select
+                    value={selectedCity}
+                    onChange={function (e) { setSelectedCity(e.target.value); }}
+                    className="text-xs rounded-lg border px-2 py-1.5 bg-white dark:bg-slate-700"
+                  >
+                    {CITIES.map(function (c) {
+                      return <option key={c.id} value={c.id}>{c.name}</option>;
+                    })}
                   </select>
-                  <button onClick={() => setDarkMode(!darkMode)} className="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-700 text-xs">{darkMode ? '☀️' : '🌙'}</button>
+                  <button
+                    type="button"
+                    onClick={function () { setDarkMode(!darkMode); }}
+                    className="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-700 text-xs"
+                  >
+                    {darkMode ? '☀️' : '🌙'}
+                  </button>
                 </div>
               </header>
 
               {page === 'weather' ? (
                 <section className="bg-white/85 dark:bg-slate-800/85 rounded-3xl p-6 shadow-sm">
-                  <div className="text-4xl font-extrabold">{weather ? Math.round(weather.current.temperature_2m) : '--'}°C</div>
-                  <div className="text-xs text-slate-500 mt-1">湿度 {weather?.current?.relative_humidity_2m ?? '--'}% / 風速 {weather?.current?.wind_speed_10m ?? '--'}m/s</div>
+                  <div className="text-4xl font-extrabold">
+                    {current ? Math.round(current.temperature_2m) : '--'}°C
+                  </div>
+                  <div className="text-xs text-slate-500 mt-1">
+                    湿度 {(current && current.relative_humidity_2m != null) ? current.relative_humidity_2m : '--'}% / 風速 {(current && current.wind_speed_10m != null) ? current.wind_speed_10m : '--'}m/s
+                  </div>
                 </section>
               ) : (
                 <ApodSection apiKey={apiKey} />
@@ -153,7 +226,8 @@
       );
     }
 
-    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+    var rootEl = document.getElementById('root');
+    ReactDOM.createRoot(rootEl).render(<App />);
   </script>
 </body>
 </html>
