@@ -99,42 +99,135 @@
       return { total, label: '少ない', note: '飛散は控えめ' };
     }
 
-    function getOutfitSuggestion({ temp, apparentTemp, humidity, weatherCode, precipProb, windSpeed, uvIndex, aqi, pollenTotal }) {
+    function getOutfitSuggestion({
+      temp,
+      apparentTemp,
+      humidity,
+      weatherCode,
+      precipProb = 0,
+      windSpeed = 0,
+      uvIndex = null,
+      aqi = null,
+      pollenTotal = null,
+      gender = 'unisex',
+    }) {
       const t = apparentTemp ?? temp;
-      let base = [];
-      let outer = [];
-      let accessories = [];
-      let tips = [];
       let level = 'warm';
 
-      if (t >= 28) {
-        level = 'hot';
-        base = ['半袖Tシャツ', '薄いシャツ', 'ショートパンツ or 薄手のボトム'];
-        tips.push('熱中症に注意。こまめに水分補給をしましょう');
-      } else if (t >= 23) {
-        level = 'warm';
-        base = ['半袖 or 薄い長袖', 'チノパン・スカート'];
-        outer = ['薄い羽織り（カーディガン程度）'];
-      } else if (t >= 18) {
-        level = 'mild';
-        base = ['長袖シャツ', '薄手のニット'];
-        outer = ['ライトジャケット or パーカー'];
-      } else if (t >= 12) {
-        level = 'cool';
-        base = ['セーター', '厚手のシャツ'];
-        outer = ['ジャケット or コート'];
-      } else if (t >= 5) {
-        level = 'cold';
-        base = ['厚手のニット', '長袖インナー'];
-        outer = ['コート or ダウン'];
-        accessories = ['マフラー推奨'];
-      } else {
-        level = 'freezing';
-        base = ['厚手のインナー', 'セーター'];
-        outer = ['しっかりしたダウン or コート'];
-        accessories = ['マフラー', '手袋', 'ニット帽'];
-        tips.push('冷え込みが厳しいです。防寒を徹底してください');
-      }
+      if (t >= 28) level = 'hot';
+      else if (t >= 23) level = 'warm';
+      else if (t >= 18) level = 'mild';
+      else if (t >= 12) level = 'cool';
+      else if (t >= 5) level = 'cold';
+      else level = 'freezing';
+
+      const PRESETS = {
+        male: {
+          hot: {
+            base: ['半袖Tシャツ', 'オープンカラーシャツ', 'ハーフパンツ or 薄手スラックス'],
+            outer: [],
+            accessories: ['キャップ'],
+          },
+          warm: {
+            base: ['半袖Tシャツ or ポロシャツ', 'チノパン・アンクルパンツ'],
+            outer: ['薄手のシャツ羽織り'],
+            accessories: [],
+          },
+          mild: {
+            base: ['長袖シャツ', 'ロンT', 'スラックス or デニム'],
+            outer: ['ライトジャケット or ブルゾン'],
+            accessories: [],
+          },
+          cool: {
+            base: ['スウェット', 'クルーネックニット', 'テーパードパンツ'],
+            outer: ['ステンカラーコート or コーチジャケット'],
+            accessories: [],
+          },
+          cold: {
+            base: ['厚手ニット', '裏起毛インナー', '暖かめパンツ'],
+            outer: ['ウールコート or ダウンジャケット'],
+            accessories: ['マフラー'],
+          },
+          freezing: {
+            base: ['発熱インナー', 'タートルネックニット', '防寒パンツ'],
+            outer: ['厚手ダウンコート'],
+            accessories: ['マフラー', 'レザー/防寒手袋', 'ニット帽'],
+          },
+        },
+        female: {
+          hot: {
+            base: ['ノースリーブ・半袖ブラウス', 'リネンワンピース or ワイドパンツ'],
+            outer: ['UVカット薄手カーディガン（冷房対策）'],
+            accessories: ['日傘', 'つば広帽子'],
+          },
+          warm: {
+            base: ['半袖ブラウス or カットソー', 'ロングスカート・テーパードパンツ'],
+            outer: ['薄手のカーディガン or シアーシャツ'],
+            accessories: [],
+          },
+          mild: {
+            base: ['長袖ブラウス', '薄手ニット', 'フレアスカート or パンツ'],
+            outer: ['トレンチコート or ジャケット'],
+            accessories: [],
+          },
+          cool: {
+            base: ['ニット', 'リブトップス', 'ロングスカート or スラックス'],
+            outer: ['ジャケット or ミドル丈コート'],
+            accessories: ['薄手ストール'],
+          },
+          cold: {
+            base: ['厚手ニット', '長袖インナー', 'タイツ＋スカート or 暖かめパンツ'],
+            outer: ['ウールコート or ロングダウン'],
+            accessories: ['ストール・マフラー'],
+          },
+          freezing: {
+            base: ['発熱インナー', '厚手タートルニット', '裏起毛タイツ or 防寒パンツ'],
+            outer: ['ロングダウン or しっかりしたコート'],
+            accessories: ['大判マフラー', '手袋', 'ニット帽'],
+          },
+        },
+        unisex: {
+          hot: {
+            base: ['半袖Tシャツ', '薄いシャツ', 'ショートパンツ or 薄手のボトム'],
+            outer: [],
+            accessories: [],
+          },
+          warm: {
+            base: ['半袖 or 薄い長袖', 'チノパン・スカート'],
+            outer: ['薄い羽織り（カーディガン程度）'],
+            accessories: [],
+          },
+          mild: {
+            base: ['長袖シャツ', '薄手のニット'],
+            outer: ['ライトジャケット or パーカー'],
+            accessories: [],
+          },
+          cool: {
+            base: ['セーター', '厚手のシャツ'],
+            outer: ['ジャケット or コート'],
+            accessories: [],
+          },
+          cold: {
+            base: ['厚手のニット', '長袖インナー'],
+            outer: ['コート or ダウン'],
+            accessories: ['マフラー推奨'],
+          },
+          freezing: {
+            base: ['厚手のインナー', 'セーター'],
+            outer: ['しっかりしたダウン or コート'],
+            accessories: ['マフラー', '手袋', 'ニット帽'],
+          },
+        },
+      };
+
+      const selected = (PRESETS[gender] || PRESETS.unisex)[level];
+      const base = [...selected.base];
+      const outer = [...selected.outer];
+      const accessories = [...selected.accessories];
+      const tips = [];
+
+      if (t >= 28) tips.push('熱中症に注意。こまめに水分補給をしましょう');
+      if (t < 5) tips.push('冷え込みが厳しいです。防寒を徹底してください');
 
       const isRain = (weatherCode >= 51 && weatherCode < 70) || (weatherCode >= 80 && weatherCode <= 82);
       const isSnow = (weatherCode >= 71 && weatherCode <= 77) || weatherCode === 85 || weatherCode === 86;
@@ -147,7 +240,7 @@
         tips.push('降水確率が高めです。雨具を持っていきましょう');
       }
       if (isSnow) {
-        accessories.push('防水靴 or 長靴');
+        accessories.push(gender === 'female' ? '防水ブーツ or 長靴' : '防水靴 or 長靴');
         tips.push('雪の予報です。足元が滑りやすいのでご注意ください');
       }
       if (isThunder) {
@@ -163,14 +256,13 @@
         tips.push('空気が乾燥しています。保湿ケアを意識しましょう');
       }
 
-      // UV指数を考慮
       if (typeof uvIndex === 'number' && Number.isFinite(uvIndex) && uvIndex >= 6) {
         accessories.push('日焼け止め', 'サングラス');
+        if (gender === 'female') accessories.push('日傘');
         if (level === 'hot' || level === 'warm') accessories.push('つば広帽子');
         tips.push(`UV指数が${uvIndex.toFixed(1)}と高めです。紫外線対策を忘れずに`);
       }
 
-      // 空気質（AQI）・花粉を考慮
       if (typeof aqi === 'number' && Number.isFinite(aqi) && aqi >= 61) {
         accessories.push('マスク');
         tips.push('空気質（AQI）がやや悪化しています。長時間の屋外運動は控えめに');
@@ -187,6 +279,7 @@
 
       return {
         level,
+        gender,
         needUmbrella,
         base,
         outer: [...new Set(outer)],
@@ -409,6 +502,19 @@
       const [darkMode, setDarkMode] = useState(false);
       const [updatedAt, setUpdatedAt] = useState('');
       const [chartMode, setChartMode] = useState('hourly');
+      const [gender, setGender] = useState(() => {
+        try {
+          return localStorage.getItem('outfit_gender') || 'unisex';
+        } catch {
+          return 'unisex';
+        }
+      });
+
+      useEffect(() => {
+        try {
+          localStorage.setItem('outfit_gender', gender);
+        } catch {}
+      }, [gender]);
 
       const fetchWeatherData = async (lat, lon, label) => {
         setLoading(true);
@@ -556,8 +662,9 @@
           uvIndex: currentUv,
           aqi: aqiValue,
           pollenTotal: pollenInfo.total,
+          gender,
         });
-      }, [weather, currentUv, aqiValue, pollenInfo.total]);
+      }, [weather, currentUv, aqiValue, pollenInfo.total, gender]);
 
       const hourlyItems = useMemo(() => {
         if (!weather || !weather.hourly || !weather.hourly.time) return [];
@@ -751,9 +858,31 @@
 
                   {/* 今日の服装提案 */}
                   <section className="bg-amber-50/90 dark:bg-slate-800/90 backdrop-blur-md rounded-3xl p-6 shadow-sm border border-amber-100 dark:border-slate-700">
-                    <h2 className="text-base font-bold mb-4 flex items-center gap-2">
-                      <span>👕</span> 今日の服装提案
-                    </h2>
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                      <h2 className="text-base font-bold flex items-center gap-2">
+                        <span>👕</span> 今日の服装提案
+                      </h2>
+                      <div className="inline-flex rounded-xl bg-white/70 dark:bg-slate-700 p-1 text-xs font-semibold">
+                        {[
+                          { id: 'unisex', label: 'ユニセックス' },
+                          { id: 'male', label: 'メンズ' },
+                          { id: 'female', label: 'レディース' },
+                        ].map((g) => (
+                          <button
+                            key={g.id}
+                            type="button"
+                            onClick={() => setGender(g.id)}
+                            className={`px-3 py-1 rounded-lg transition ${
+                              gender === g.id
+                                ? 'bg-amber-500 text-white shadow-sm'
+                                : 'text-slate-600 dark:text-slate-300'
+                            }`}
+                          >
+                            {g.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
 
                     <div className="flex flex-col sm:flex-row items-center gap-6">
                       <div className="bg-white/90 dark:bg-slate-700/80 rounded-2xl p-4 w-full sm:w-48 shrink-0 text-center shadow-sm">
