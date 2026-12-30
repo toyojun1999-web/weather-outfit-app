@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="ユニセックス 暑い日の服装イラスト">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f59e0b"/><stop offset="1" stop-color="#ef4444"/></linearGradient></defs>
+<rect width="800" height="600" fill="url(#bg)"/>
+<circle cx="680" cy="105" r="48" fill="#fde68a" opacity="0.95"/><circle cx="680" cy="105" r="70" fill="#fde68a" opacity="0.25"/>
+<ellipse cx="400" cy="568" rx="190" ry="18" fill="#000000" opacity="0.25"/>
+<path d="M330 250 L285 340 L310 355 L345 285 Z" fill="#f2c9a0"/><path d="M470 250 L515 340 L490 355 L455 285 Z" fill="#f2c9a0"/>
+<path d="M332 380 L468 380 L460 460 L408 460 L400 420 L392 460 L340 460 Z" fill="#0ea5e9"/><path d="M355 460 L350 545 L382 545 L388 460 Z" fill="#f2c9a0"/><path d="M414 460 L420 545 L452 545 L446 460 Z" fill="#f2c9a0"/>
+<path d="M335 235 Q400 215 465 235 L472 385 Q400 400 328 385 Z" fill="#f8fafc"/>
+<circle cx="400" cy="155" r="52" fill="#f2c9a0"/>
+<path d="M350 145 Q348 72 400 70 Q452 72 450 145 L438 150 Q440 105 400 102 Q360 105 362 150 Z" fill="#374151"/>
+<circle cx="382" cy="158" r="4" fill="#1f2937"/><circle cx="418" cy="158" r="4" fill="#1f2937"/>
+<path d="M385 182 Q400 192 415 182" fill="none" stroke="#9a3412" stroke-width="4" stroke-linecap="round"/>
+<path d="M348 118 Q400 78 452 118 L452 128 L348 128 Z" fill="#dc2626"/><rect x="430" y="120" width="58" height="12" rx="6" fill="#b91c1c"/>
+<ellipse cx="365" cy="562" rx="30" ry="10" fill="#111827"/><ellipse cx="438" cy="562" rx="30" ry="10" fill="#111827"/>
+<rect x="24" y="520" width="300" height="52" rx="14" fill="#000000" opacity="0.45"/>
+<text x="44" y="554" font-family="sans-serif" font-size="26" font-weight="bold" fill="#ffffff">ユニセックス・暑い日</text>
+</svg>
