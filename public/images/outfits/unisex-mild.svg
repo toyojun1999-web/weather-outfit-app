@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="ユニセックス 過ごしやすい日の服装イラスト">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#0ea5e9"/></linearGradient></defs>
+<rect width="800" height="600" fill="url(#bg)"/>
+<circle cx="120" cy="100" r="3" fill="#fff" opacity="0.7"/><circle cx="680" cy="80" r="3" fill="#fff" opacity="0.7"/><circle cx="610" cy="160" r="2.5" fill="#fff" opacity="0.6"/><circle cx="180" cy="180" r="2.5" fill="#fff" opacity="0.6"/>
+<ellipse cx="400" cy="568" rx="190" ry="18" fill="#000000" opacity="0.25"/>
+<path d="M332 245 L282 400 L312 412 L350 290 Z" fill="#94a3b8"/><path d="M468 245 L518 400 L488 412 L450 290 Z" fill="#94a3b8"/><circle cx="297" cy="412" r="14" fill="#f2c9a0"/><circle cx="503" cy="412" r="14" fill="#f2c9a0"/>
+<path d="M332 380 L468 380 L458 550 L412 550 L400 440 L388 550 L342 550 Z" fill="#334155"/>
+<path d="M335 235 Q400 215 465 235 L478 430 Q400 448 322 430 Z" fill="#94a3b8"/><path d="M378 232 L400 300 L422 232 L440 240 L425 430 L375 430 L360 240 Z" fill="#e0f2fe"/>
+<circle cx="400" cy="155" r="52" fill="#f2c9a0"/>
+<path d="M350 145 Q348 72 400 70 Q452 72 450 145 L438 150 Q440 105 400 102 Q360 105 362 150 Z" fill="#374151"/>
+<circle cx="382" cy="158" r="4" fill="#1f2937"/><circle cx="418" cy="158" r="4" fill="#1f2937"/>
+<path d="M385 182 Q400 192 415 182" fill="none" stroke="#9a3412" stroke-width="4" stroke-linecap="round"/>
+
+<ellipse cx="365" cy="562" rx="30" ry="10" fill="#111827"/><ellipse cx="438" cy="562" rx="30" ry="10" fill="#111827"/>
+<rect x="24" y="520" width="300" height="52" rx="14" fill="#000000" opacity="0.45"/>
+<text x="44" y="554" font-family="sans-serif" font-size="26" font-weight="bold" fill="#ffffff">ユニセックス・過ごしやすい日</text>
+</svg>
