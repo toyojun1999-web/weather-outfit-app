@@ -58,8 +58,6 @@ export default function App() {
         toggleTheme={toggleTheme}
       />
 
-      <SpaceWeatherCard />
-
       {noticeMsg && <div className="notice notice-warn">ℹ️ {noticeMsg}</div>}
       {errorMsg && (
         <div className="notice notice-error">
@@ -90,7 +88,12 @@ export default function App() {
       {page === 'astro' && (
         <AstronomySection coords={coords} derived={derived} />
       )}
-      {page === 'apod' && <ApodSection />}
+      {page === 'apod' && (
+        <>
+          <SpaceWeatherCard />
+          <ApodSection />
+        </>
+      )}
 
       <footer className="footer">
         <div>Data by Open-Meteo / NOAA SWPC / NASA APOD・NeoWs・EPIC・Image Library / NASA Exoplanet Archive</div>
