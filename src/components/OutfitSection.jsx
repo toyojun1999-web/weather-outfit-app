@@ -1,4 +1,5 @@
-import { getOutfitPhoto, OUTFIT_PHOTOS } from '../constants.js';
+import { useEffect, useState } from 'react';
+import { outfitPhotoFallbackChain, msUntilNextOutfitPhotoSlot } from '../utils/outfitPhoto.js';
 import ImageWithFallback from './ImageWithFallback.jsx';
 
 const GENDERS = [
@@ -8,15 +9,21 @@ const GENDERS = [
 ];
 
 export default function OutfitSection({ outfit, gender, setGender }) {
+  // 服装写真は2時間ごとのスロットで切り替わる。ページを開いたままでも
+  // 次の境界（偶数時ちょうど）で自動的に次の写真へ切り替える。
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setTimeout(() => setNow(new Date()), msUntilNextOutfitPhotoSlot(new Date()) + 100);
+    return () => clearTimeout(timer);
+  }, [now]);
   if (!outfit) return null;
-  const photo = getOutfitPhoto(gender, outfit.level);
-  const fallback = OUTFIT_PHOTOS.unisex[outfit.level];
+  const photoChain = outfitPhotoFallbackChain(gender, outfit.level, now);
   return (
     <section className="card animate-panel" aria-label="服装提案">
       <div className="row-between">
         <div>
           <h2>👕 今日の服装提案</h2>
-          <p className="muted">体感温度・直近の降水確率・風速・UV/AQI/花粉を反映（イラストは性別×気温帯で切り替わります）</p>
+          <p className="muted">体感温度・直近の降水確率・風速・UV/AQI/花粉を反映（写真は性別×気温帯で切り替わり、2時間ごとに別のコーディネートになります）</p>
         </div>
         <div className="seg" role="group" aria-label="服装スタイル選択">
           {GENDERS.map(([id, label]) => (
@@ -28,13 +35,16 @@ export default function OutfitSection({ outfit, gender, setGender }) {
       </div>
 
       <div className="outfit-grid" style={{ marginTop: 16 }}>
-        <ImageWithFallback
-          key={photo}
-          src={photo}
-          fallbackSrc={fallback}
-          alt={`${outfit.summary}の服装イメージ（${GENDERS.find(([id]) => id === gender)?.[1]}）`}
-          className="outfit-img"
-        />
+        <figure style={{ margin: 0 }}>
+          <ImageWithFallback
+            key={photoChain[0]}
+            src={photoChain[0]}
+            fallbackSrcs={photoChain.slice(1)}
+            alt={`${outfit.summary}の服装イメージ（${GENDERS.find(([id]) => id === gender)?.[1]}）`}
+            className="outfit-img"
+          />
+          <figcaption className="small muted" style={{ marginTop: 6 }}>写真: Pexels（2時間ごとに切り替え）</figcaption>
+        </figure>
         <div>
           <div className="outfit-summary">💡 {outfit.summary}</div>
           <div className="outfit-items">
