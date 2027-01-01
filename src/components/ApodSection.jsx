@@ -52,11 +52,7 @@ export default function ApodSection() {
         if (!ctrl.signal.aborted) setTranslation(ja);
       } catch (err) {
         if (err?.name !== 'AbortError' && !ctrl.signal.aborted) {
-          setTranslationError(
-            err.code === 'translation_not_configured'
-              ? '翻訳未設定のため、英語原文のみ表示しています（Vercel環境変数 DEEPL_API_KEY 等で有効化できます）。'
-              : '日本語訳を取得できませんでした。英語原文を表示しています。',
-          );
+          setTranslationError('日本語訳を取得できませんでした。英語原文を表示しています。');
         }
       } finally {
         if (!ctrl.signal.aborted) setTranslating(false);
