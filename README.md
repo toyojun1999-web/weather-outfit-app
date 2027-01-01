@@ -29,7 +29,7 @@ NOAA SWPC 宇宙天気、NASA NeoWs / EPIC / Exoplanet Archive、APOD日本語�
   - 地球接近小惑星（NeoWs、今後7日間・距離順、折りたたみ）
   - 地球の衛星画像（EPIC、最新＋過去日付指定・拡大表示、折りたたみ）
   - 系外惑星（Exoplanet Archive 確認済み惑星のみ、検索・並び替え・ページング、折りたたみ）
-- **NASA APOD**: 画像／動画、タイトル、英語原文、日本語訳（サーバー側翻訳、未設定時は原文のみ）、
+- **NASA APOD**: 画像／動画、タイトル、英語原文、日本語訳（サーバー側翻訳。DeepL／LibreTranslate未設定時はMyMemoryで補い、失敗時のみ原文のみ）、
   撮影者・著作権、撮影日、画像拡大表示、再取得。
 - **テーマ**: Dark Cinematic 基本＋ライトモード。ヘッダーで切替、CSS変数で全コンポーネントに適用、localStorageに保存。
 
@@ -45,7 +45,7 @@ NOAA SWPC 宇宙天気、NASA NeoWs / EPIC / Exoplanet Archive、APOD日本語�
 | 小惑星 | NASA NeoWs（`api/neo.js` 経由） | `NASA_API_KEY` 必須 |
 | 地球画像 | NASA EPIC | 不要 |
 | 系外惑星 | NASA Exoplanet Archive TAP（`api/exoplanets.js` 経由） | 不要 |
-| 翻訳 | DeepL または LibreTranslate（`api/translate-apod.js` 経由） | 任意 |
+| 翻訳 | DeepL → LibreTranslate → MyMemory（`api/translate-apod.js` 経由） | MyMemoryは不要。DeepL等は任意 |
 
 APIキーはフロントエンドに置かず、Vercel Functions（`api/`）と環境変数でのみ扱います。
 
@@ -56,8 +56,9 @@ APIキーはフロントエンドに置かず、Vercel Functions（`api/`）と�
 - `NASA_API_KEY` … NeoWs用。未設定の場合、小惑星カードに「未設定のため取得できません」と表示されます。
   キーは https://api.nasa.gov/ で無料取得できます。
 - `DEEPL_API_KEY` … APOD日本語訳（DeepL）。任意で `DEEPL_API_URL`（既定は Free プラン用URL）。
-- `LIBRETRANSLATE_URL` / `LIBRETRANSLATE_API_KEY` … DeepLの代わりに LibreTranslate を使う場合。
-- 翻訳キーがどちらも無い場合、APODは英語原文のみ表示します。
+- `LIBRETRANSLATE_URL` / `LIBRETRANSLATE_API_KEY` … DeepLの次に LibreTranslate を使う場合。
+- `MYMEMORY_CONTACT_EMAIL` … MyMemory用の任意の連絡用メール。未設定でも動作し、コードやログには出しません。
+- DeepL／LibreTranslateが未設定、または失敗した場合は、キー不要のMyMemoryへフォールバックします。MyMemoryも失敗した場合のみ英語原文を表示します。
 
 ## ローカル開発
 
@@ -81,12 +82,12 @@ NASA_API_KEY=xxxx npm run dev
 2. Vercel プロジェクトの Framework Preset は Vite（`vercel.json` に設定済み）。
    Build Command `npm run build`、Output Directory `dist`。
 3. Vercel の Settings → Environment Variables に `NASA_API_KEY`（必須）と、
-   翻訳を使う場合は `DEEPL_API_KEY` 等を設定する。
+   翻訳品質を上げる場合は `DEEPL_API_KEY` 等を設定する（未設定でもMyMemoryで補います）。
 4. デプロイ後、公開URLで以下を確認する:
    - 天気・GPS・都市選択・服装の性別切替
    - NASA APODタブの宇宙天気カードに数値が出ること（他タブには表示されないこと）
    - 天体タブの小惑星／EPIC／系外惑星カードが開いてデータが出ること
-   - APODと日本語訳（キー設定時）
+   - APODと日本語訳（provider表示がDeepL／LibreTranslate／MyMemoryのいずれかになること）
    - ダーク／ライト切替と再訪時の維持
    - スマホ／iPad／PC幅でのレイアウト
 
@@ -100,4 +101,4 @@ NASA_API_KEY=xxxx npm run dev
 - EPICの最新画像は数日遅れて公開される場合があります（撮影日時を画面に表示します）。
 - 系外惑星のページングは TAP の制約（OFFSET不可）により、最大25ページまでです。
 - 流星群の極大日・ZHRは一般的な目安で、年により変動します。
-- 翻訳の実キーでの動作は、キー設定後に確認してください。
+- MyMemoryは無料枠と外部サービスの可用性に依存するため、上限到達時は英語原文のみ表示されます。DeepL等の実キーでの動作は、キー設定後に確認してください。
