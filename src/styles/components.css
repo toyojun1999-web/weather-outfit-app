@@ -110,7 +110,8 @@
 /* 服装 */
 .outfit-grid { display: grid; grid-template-columns: 1fr; gap: 20px; align-items: start; }
 @media (min-width: 820px) { .outfit-grid { grid-template-columns: 5fr 7fr; } }
-.outfit-img { width: 100%; height: 300px; object-fit: cover; object-position: center 22%; border-radius: 18px; border: 1px solid var(--card-border); background: var(--card-bg-solid); display: block; }
+/* 全身写真が頭頂〜靴まで切れずに見えるよう contain で表示する */
+.outfit-img { width: 100%; height: min(600px, 75vh); object-fit: contain; object-position: center; border-radius: 18px; border: 1px solid var(--card-border); background: var(--card-bg-solid); display: block; }
 .outfit-summary { background: var(--chip-bg); border: 1px solid var(--card-border); border-radius: 16px; padding: 12px 16px; font-weight: 800; color: var(--accent); }
 .outfit-items { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 12px; }
 @media (min-width: 560px) { .outfit-items { grid-template-columns: 1fr 1fr; } }
