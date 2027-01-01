@@ -7,6 +7,7 @@ const apiRoutes = {
   '/api/neo': 'api/neo.js',
   '/api/exoplanets': 'api/exoplanets.js',
   '/api/translate-apod': 'api/translate-apod.js',
+  '/api/apod-image': 'api/apod-image.js',
 };
 
 // ローカル開発・previewでも Vercel Functions と同じハンドラを動かすための簡易ミドルウェア。

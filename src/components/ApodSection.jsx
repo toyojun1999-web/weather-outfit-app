@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchApod } from '../services/nasaService.js';
 import { translateApodText } from '../services/translationService.js';
 import ImageWithFallback from './ImageWithFallback.jsx';
+import ApodLabels from './ApodLabels.jsx';
 
 function embedUrl(url) {
   if (!url) return '';
@@ -124,6 +125,9 @@ export default function ApodSection() {
           )}
           {apod.mediaType !== 'video' && apod.imageUrl && (
             <p className="muted" style={{ margin: 0 }}>画像をクリックすると拡大表示します。</p>
+          )}
+          {apod.mediaType !== 'video' && apod.imageUrl && (
+            <ApodLabels imageUrl={apod.imageUrl} date={apod.date} />
           )}
 
           {translating && <p className="muted animate-pulse-soft">日本語訳を取得中…</p>}

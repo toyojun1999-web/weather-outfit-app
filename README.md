@@ -31,6 +31,9 @@ NOAA SWPC 宇宙天気、NASA NeoWs / EPIC / Exoplanet Archive、APOD日本語�
   - 系外惑星（Exoplanet Archive 確認済み惑星のみ、検索・並び替え・ページング、折りたたみ）
 - **NASA APOD**: 画像／動画、タイトル、英語原文、日本語訳（サーバー側翻訳。DeepL／LibreTranslate未設定時はMyMemoryで補い、失敗時のみ原文のみ）、
   撮影者・著作権、撮影日、画像拡大表示、再取得。
+  画像の日は「画像内の英語を日本語解説」ボタンで、写真に焼き込まれた英語ラベルをブラウザ内OCR
+  （Tesseract.js、押したときだけ遅延読み込み）で読み取り、天文用語・既知天体辞書で日本語名の一覧を表示する。
+  結果は日付ごとにlocalStorageへ保存。画像取得は直接→NASAドメイン限定プロキシ（`api/apod-image.js`）の順。
 - **テーマ**: Dark Cinematic 基本＋ライトモード。ヘッダーで切替、CSS変数で全コンポーネントに適用、localStorageに保存。
 
 ## 使用API
@@ -46,6 +49,7 @@ NOAA SWPC 宇宙天気、NASA NeoWs / EPIC / Exoplanet Archive、APOD日本語�
 | 地球画像 | NASA EPIC | 不要 |
 | 系外惑星 | NASA Exoplanet Archive TAP（`api/exoplanets.js` 経由） | 不要 |
 | 翻訳 | DeepL → LibreTranslate → MyMemory（`api/translate-apod.js` 経由） | MyMemoryは不要。DeepL等は任意 |
+| 画像内文字OCR | Tesseract.js（ブラウザ内実行、worker/言語データはCDNから遅延取得） | 不要 |
 
 APIキーはフロントエンドに置かず、Vercel Functions（`api/`）と環境変数でのみ扱います。
 
