@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react';
 
-// src が失敗したら fallbackSrc へ、それも失敗したらプレースホルダ表示。
-export default function ImageWithFallback({ src, fallbackSrc, alt, className, loading = 'lazy', onClick }) {
-  const [current, setCurrent] = useState(src);
-  const [failed, setFailed] = useState(false);
+// src が失敗したら fallbackSrcs（配列、順に試す）または fallbackSrc へ、
+// すべて失敗したらプレースホルダ表示。従来の fallbackSrc 単体指定もそのまま使える。
+export default function ImageWithFallback({ src, fallbackSrc, fallbackSrcs, alt, className, loading = 'lazy', onClick }) {
+  const chain = [...new Set([src, ...(fallbackSrcs || []), ...(fallbackSrc ? [fallbackSrc] : [])].filter(Boolean))];
+  const chainKey = chain.join('|');
+  const [index, setIndex] = useState(0);
 
   useEffect(() => {
-    setCurrent(src);
-    setFailed(false);
-  }, [src]);
+    setIndex(0);
+  }, [chainKey]);
 
-  if (failed || !current) {
+  const current = chain[index];
+  if (!current) {
     return (
       <div className={className} role="img" aria-label={alt} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, textAlign: 'center' }}>
         <span className="muted">画像を表示できませんでした</span>
@@ -24,10 +26,7 @@ export default function ImageWithFallback({ src, fallbackSrc, alt, className, lo
       loading={loading}
       className={className}
       onClick={onClick}
-      onError={() => {
-        if (fallbackSrc && current !== fallbackSrc) setCurrent(fallbackSrc);
-        else setFailed(true);
-      }}
+      onError={() => setIndex((i) => i + 1)}
     />
   );
 }

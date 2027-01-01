@@ -9,7 +9,8 @@ import {
 } from '../src/utils/dataNormalize.js';
 import { calcAstroInfo, moonAge, upcomingEclipses } from '../src/utils/astronomyLogic.js';
 import { deriveWeather } from '../src/utils/weatherDerive.js';
-import { getOutfitPhoto } from '../src/constants.js';
+import { OUTFIT_PHOTOS } from '../src/constants.js';
+import { outfitPhotoIndex, getOutfitPhoto, outfitPhotoFallbackChain, msUntilNextOutfitPhotoSlot } from '../src/utils/outfitPhoto.js';
 
 test('outfit level thresholds are preserved and gender-independent', () => {
   assert.equal(outfitLevelForTemp(28), 'hot');
@@ -29,9 +30,10 @@ test('outfit text and photo change by gender x level', () => {
   const male = getOutfitSuggestion({ temp: 30, apparentTemp: 30, humidity: 50, weatherCode: 0, gender: 'male' });
   const female = getOutfitSuggestion({ temp: 30, apparentTemp: 30, humidity: 50, weatherCode: 0, gender: 'female' });
   assert.notDeepEqual(male.base, female.base);
-  assert.equal(getOutfitPhoto('male', 'hot'), '/images/outfits/male-hot.svg');
-  assert.equal(getOutfitPhoto('female', 'hot'), '/images/outfits/female-hot.svg');
-  assert.equal(getOutfitPhoto('unknown', 'hot'), '/images/outfits/unisex-hot.svg');
+  const at = (h) => new Date(2027, 0, 1, h, 0);
+  assert.equal(getOutfitPhoto('male', 'hot', at(0)), OUTFIT_PHOTOS.male.hot[0]);
+  assert.equal(getOutfitPhoto('female', 'hot', at(0)), OUTFIT_PHOTOS.female.hot[0]);
+  assert.equal(getOutfitPhoto('unknown', 'hot', at(0)), OUTFIT_PHOTOS.unisex.hot[0]);
 });
 
 test('umbrella decision uses nearest-hour precipitation probability', () => {
@@ -176,4 +178,58 @@ test('astronomy: moon age, planet altitude range, future eclipses', () => {
   assert.ok(eclipses.length >= 2);
   for (const e of eclipses) assert.ok(e.peak.getTime() >= date.getTime() - 86400000);
   assert.ok(info.showers[0].peakDate >= new Date(date.getTime() - 86400000));
+});
+
+
+test('outfit photos: 3 real photos per gender x level, 54 unique Pexels URLs', () => {
+  const all = [];
+  for (const gender of ['male', 'female', 'unisex']) {
+    for (const level of ['hot', 'warm', 'mild', 'cool', 'cold', 'freezing']) {
+      const photos = OUTFIT_PHOTOS[gender][level];
+      assert.equal(photos.length, 3, `${gender}/${level}`);
+      for (const url of photos) {
+        assert.match(url, /^https:\/\/images\.pexels\.com\/photos\/\d+\//);
+        all.push(url);
+      }
+    }
+  }
+  assert.equal(all.length, 54);
+  assert.equal(new Set(all).size, 54);
+});
+
+test('outfit photo rotates every 2 hours by local time slot', () => {
+  const at = (h, m = 0) => new Date(2027, 0, 1, h, m);
+  assert.equal(outfitPhotoIndex(at(0, 0)), 0);
+  assert.equal(outfitPhotoIndex(at(0, 59)), 0);
+  assert.equal(outfitPhotoIndex(at(1, 59)), 0);
+  assert.equal(outfitPhotoIndex(at(2, 0)), 1);
+  assert.equal(outfitPhotoIndex(at(3, 59)), 1);
+  assert.equal(outfitPhotoIndex(at(4, 0)), 2);
+  assert.equal(outfitPhotoIndex(at(5, 59)), 2);
+  assert.equal(outfitPhotoIndex(at(6, 0)), 0);
+  assert.equal(outfitPhotoIndex(at(23, 59)), 2);
+  // 性別/気温帯が変わっても同じスロット
+  assert.equal(getOutfitPhoto('male', 'cold', at(2)), OUTFIT_PHOTOS.male.cold[1]);
+  assert.equal(getOutfitPhoto('female', 'hot', at(2)), OUTFIT_PHOTOS.female.hot[1]);
+  assert.equal(getOutfitPhoto('unisex', 'mild', at(4)), OUTFIT_PHOTOS.unisex.mild[2]);
+  // 次の境界までの時間
+  assert.equal(msUntilNextOutfitPhotoSlot(at(0, 30)), 90 * 60 * 1000);
+  assert.equal(msUntilNextOutfitPhotoSlot(at(23, 0)), 60 * 60 * 1000);
+});
+
+test('outfit photo fallback chain: next photos, unisex same slot, then SVG', () => {
+  const at2 = new Date(2027, 0, 1, 2, 0); // slot 1
+  const chain = outfitPhotoFallbackChain('male', 'hot', at2);
+  assert.deepEqual(chain, [
+    OUTFIT_PHOTOS.male.hot[1],
+    OUTFIT_PHOTOS.male.hot[2],
+    OUTFIT_PHOTOS.male.hot[0],
+    OUTFIT_PHOTOS.unisex.hot[1],
+    '/images/outfits/male-hot.svg',
+    '/images/outfits/unisex-hot.svg',
+  ]);
+  // ユニセックス自身は重複なしでSVGまで
+  const uni = outfitPhotoFallbackChain('unisex', 'cold', at2);
+  assert.equal(new Set(uni).size, uni.length);
+  assert.equal(uni[uni.length - 1], '/images/outfits/unisex-cold.svg');
 });
